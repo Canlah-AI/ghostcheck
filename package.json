@@ -1,0 +1,12 @@
+{
+  "name": "ghostcheck",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "test": "npm run test --workspace=packages/core",
+    "ghostcheck": "tsx packages/core/src/cli.ts"
+  }
+}

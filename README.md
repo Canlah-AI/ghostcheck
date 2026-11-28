@@ -4,8 +4,33 @@
 
 Built for [Kiroween 2026](https://kiroween.devpost.com/) — Costume Contest category — with [Kiro](https://kiro.dev/).
 
+## Quick start (CLI demo)
+Checks whether a site's `robots.txt` blocks OpenAI's three crawlers (GPTBot, ChatGPT-User, OAI-SearchBot; docs: https://platform.openai.com/docs/bots).
+
+```bash
+npm install
+npm run ghostcheck -- https://www.nytimes.com   # add --json for machine output
+npm test                                        # unit + property-based tests
+```
+
+Verdict: `👻 GHOST` if any of the three is blocked from `/`, else `✅ VISIBLE`. A missing robots.txt means everything is allowed. Private/loopback hosts are refused (SSRF guard). Exit code 2 on usage/network errors.
+
+Sample output (run 2026-11-28):
+
+```
+GhostCheck — https://www.nytimes.com
+robots.txt: https://www.nytimes.com/robots.txt (status: 200)
+  GPTBot             🚫 BLOCKED   ↳ rule: "Disallow: /"
+  ChatGPT-User       🚫 BLOCKED   ↳ rule: "Disallow: /"
+  OAI-SearchBot      🚫 BLOCKED   ↳ rule: "Disallow: /"
+👻 GHOST
+
+GhostCheck — https://canlah.ai          → all ALLOWED (rule "Allow: /")  ✅ VISIBLE
+GhostCheck — https://example.com        → robots.txt missing (no file)    ✅ VISIBLE
+```
+
 ## Status
-🚧 **Spec phase.** Steering and requirements are in [`/.kiro`](./.kiro). Design, tasks and code are generated in Kiro from these specs. See [docs/KIRO_USAGE.md](./docs/KIRO_USAGE.md) for how Kiro is used and [KIRO_LOG.md](./KIRO_LOG.md) for the day-by-day log.
+🚧 **CLI slice of Site Séance works; web app, Worker, AI Séance and Haunted UI are still to come.** Steering and requirements are in [`/.kiro`](./.kiro). Design, tasks and code are generated in Kiro from these specs. See [docs/KIRO_USAGE.md](./docs/KIRO_USAGE.md) for how Kiro is used and [KIRO_LOG.md](./KIRO_LOG.md) for the day-by-day log.
 
 ## Features (planned V1)
 - **Site Séance** — no key, no sign-in: AI crawler rules in robots.txt (RFC 9309), `/llms.txt`, schema.org JSON-LD, text visible without JavaScript, basic meta tags.
