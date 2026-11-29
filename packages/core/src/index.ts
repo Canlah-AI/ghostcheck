@@ -26,3 +26,8 @@ export type {
   RobotsRule,
   RobotsVerdict,
 } from "./parsers/robots.js";
+
+export { evaluateRobots } from "./check.js";
+export type { CheckOutput, CrawlerRow } from "./check.js";
+
+export { isBlockedHost } from "./ssrf.js";

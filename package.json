@@ -6,7 +6,8 @@
     "apps/*"
   ],
   "scripts": {
-    "test": "npm run test --workspace=packages/core",
-    "ghostcheck": "tsx packages/core/src/cli.ts"
+    "test": "npm run test --workspaces --if-present",
+    "ghostcheck": "tsx packages/core/src/cli.ts",
+    "deploy:web": "npm run deploy --workspace=apps/web"
   }
 }

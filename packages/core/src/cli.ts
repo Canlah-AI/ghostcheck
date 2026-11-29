@@ -14,15 +14,11 @@
  *   2  Usage error or unrecoverable network/input error
  */
 
-import { parseRobotsTxt, isAllowed } from "./parsers/robots.js";
-import { AI_CRAWLERS } from "./crawlers.js";
-import type { RobotsVerdict } from "./parsers/robots.js";
-import type { AiCrawler } from "./types.js";
-import { createConnection } from "net";
 import dns from "dns/promises";
+import { evaluateRobots } from "./check.js";
 
 // ---------------------------------------------------------------------------
-// SSRF guard
+// SSRF guard (DNS-based, CLI only)
 // ---------------------------------------------------------------------------
 
 /**
@@ -49,14 +45,13 @@ function isPrivateIPv4(ip: string): boolean {
 
 /**
  * Returns true if the IPv6 address falls in a private / reserved range.
- * Checks loopback (::1) and ULA (fc00::/7) and link-local (fe80::/10).
  */
 function isPrivateIPv6(ip: string): boolean {
   const lower = ip.toLowerCase().replace(/^\[/, "").replace(/\]$/, "");
-  if (lower === "::1") return true; // loopback
-  if (lower.startsWith("fc") || lower.startsWith("fd")) return true; // ULA
+  if (lower === "::1") return true;
+  if (lower.startsWith("fc") || lower.startsWith("fd")) return true;
   if (lower.startsWith("fe8") || lower.startsWith("fe9") ||
-      lower.startsWith("fea") || lower.startsWith("feb")) return true; // link-local fe80::/10
+      lower.startsWith("fea") || lower.startsWith("feb")) return true;
   return false;
 }
 
@@ -69,7 +64,6 @@ async function assertPublicHost(hostname: string): Promise<void> {
     const result = await dns.lookup(hostname, { all: true });
     addresses = result.map((r) => r.address);
   } catch {
-    // DNS failure – let the fetch attempt fail naturally.
     return;
   }
 
@@ -101,7 +95,6 @@ const FETCH_TIMEOUT_MS = 8_000;
 const MAX_BODY_BYTES = 2 * 1024 * 1024; // 2 MB
 
 async function fetchWithGuards(url: URL): Promise<{ status: number; body: string | null }> {
-  // Only http/https.
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new SsrfError(`Unsupported protocol: ${url.protocol}`);
   }
@@ -122,7 +115,6 @@ async function fetchWithGuards(url: URL): Promise<{ status: number; body: string
     clearTimeout(timer);
   }
 
-  // Read up to MAX_BODY_BYTES.
   const reader = response.body?.getReader();
   if (!reader) return { status: response.status, body: null };
 
@@ -153,28 +145,8 @@ async function fetchWithGuards(url: URL): Promise<{ status: number; body: string
 }
 
 // ---------------------------------------------------------------------------
-// Main logic
+// Main
 // ---------------------------------------------------------------------------
-
-interface CrawlerResult {
-  crawler: AiCrawler;
-  verdict: RobotsVerdict;
-}
-
-interface CliOutput {
-  url: string;
-  robotsTxtUrl: string;
-  robotsTxtStatus: number | "missing" | "error";
-  crawlers: Array<{
-    userAgent: string;
-    name: string;
-    docUrl: string;
-    allowed: boolean;
-    matchedRule: string | null;
-  }>;
-  ghost: boolean;
-  verdict: "👻 GHOST" | "✅ VISIBLE";
-}
 
 async function run(): Promise<void> {
   const args = process.argv.slice(2);
@@ -201,7 +173,7 @@ async function run(): Promise<void> {
     process.exit(2);
   }
 
-  const origin = targetUrl.origin; // scheme + host + optional port
+  const origin = targetUrl.origin;
   const robotsUrl = new URL("/robots.txt", origin);
 
   let robotsTxtBody: string | null = null;
@@ -218,53 +190,26 @@ async function run(): Promise<void> {
       console.error(`Security error: ${err.message}`);
       process.exit(2);
     }
-    // Network error – treat as missing (conservative: allow).
     robotsTxtStatus = "error";
   }
 
-  // Parse the robots.txt (empty string = all allowed, matches 404 behaviour).
-  const doc = parseRobotsTxt(robotsTxtBody ?? "");
-
-  const crawlerResults: CrawlerResult[] = AI_CRAWLERS.map((crawler) => ({
-    crawler,
-    verdict: isAllowed(doc, crawler.userAgent, "/"),
-  }));
-
-  // Ghost if any crawler is blocked from "/".
-  const anyBlocked = crawlerResults.some((r) => !r.verdict.allowed);
-  const verdictLabel: "👻 GHOST" | "✅ VISIBLE" = anyBlocked ? "👻 GHOST" : "✅ VISIBLE";
-
-  const output: CliOutput = {
-    url: origin,
-    robotsTxtUrl: robotsUrl.toString(),
-    robotsTxtStatus,
-    crawlers: crawlerResults.map(({ crawler, verdict }) => ({
-      userAgent: crawler.userAgent,
-      name: crawler.name,
-      docUrl: crawler.docUrl,
-      allowed: verdict.allowed,
-      matchedRule: verdict.matchedRule,
-    })),
-    ghost: anyBlocked,
-    verdict: verdictLabel,
-  };
+  const output = evaluateRobots(robotsTxtBody, robotsTxtStatus, origin, robotsUrl.toString());
 
   if (jsonFlag) {
     console.log(JSON.stringify(output, null, 2));
     return;
   }
 
-  // Human-readable output.
   console.log(`\nGhostCheck — ${origin}`);
   console.log(`robots.txt: ${robotsUrl} (status: ${robotsTxtStatus})\n`);
 
-  for (const { crawler, verdict } of crawlerResults) {
-    const statusIcon = verdict.allowed ? "✅ ALLOWED" : "🚫 BLOCKED";
-    const rule = verdict.matchedRule ? `  ↳ rule: "${verdict.matchedRule}"` : "";
-    console.log(`  ${crawler.userAgent.padEnd(18)} ${statusIcon}${rule ? "\n" + rule : ""}`);
+  for (const row of output.crawlers) {
+    const statusIcon = row.allowed ? "✅ ALLOWED" : "🚫 BLOCKED";
+    const rule = row.matchedRule ? `\n  ↳ rule: "${row.matchedRule}"` : "";
+    console.log(`  ${row.userAgent.padEnd(18)} ${statusIcon}${rule}`);
   }
 
-  console.log(`\n${verdictLabel}\n`);
+  console.log(`\n${output.verdict}\n`);
 }
 
 run().catch((err: unknown) => {

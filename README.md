@@ -4,6 +4,17 @@
 
 Built for [Kiroween 2026](https://kiroween.devpost.com/) — Costume Contest category — with [Kiro](https://kiro.dev/).
 
+## Live demo
+**https://ghostcheck.canlah.workers.dev**: paste a URL and get one row each for GPTBot, ChatGPT-User and OAI-SearchBot. It runs on a single Cloudflare Worker (free `workers.dev` plan) with no sign-in, no key and no storage. JSON API: `GET /api/check?url=https://example.com`.
+
+The web demo and the CLI call the same pure function (`evaluateRobots` in `packages/core`), so they always give the same answer. Its spec is [`.kiro/specs/web-demo`](./.kiro/specs/web-demo).
+
+```bash
+npm install
+npm test                 # core + web tests
+npm run deploy:web       # wrangler deploy (needs your own Cloudflare login)
+```
+
 ## Quick start (CLI demo)
 Checks whether a site's `robots.txt` blocks OpenAI's three crawlers (GPTBot, ChatGPT-User, OAI-SearchBot; docs: https://platform.openai.com/docs/bots).
 
@@ -30,7 +41,7 @@ GhostCheck — https://example.com        → robots.txt missing (no file)    �
 ```
 
 ## Status
-🚧 **CLI slice of Site Séance works; web app, Worker, AI Séance and Haunted UI are still to come.** Steering and requirements are in [`/.kiro`](./.kiro). Design, tasks and code are generated in Kiro from these specs. See [docs/KIRO_USAGE.md](./docs/KIRO_USAGE.md) for how Kiro is used and [KIRO_LOG.md](./KIRO_LOG.md) for the day-by-day log.
+🚧 **Site Séance robots.txt check works as a CLI and as a live web demo on Cloudflare Workers. llms.txt, schema, the Haunting Score, AI Séance and Haunted UI are still to come.** Steering and requirements are in [`/.kiro`](./.kiro). Design, tasks and code are generated in Kiro from these specs. See [docs/KIRO_USAGE.md](./docs/KIRO_USAGE.md) for how Kiro is used and [KIRO_LOG.md](./KIRO_LOG.md) for the day-by-day log.
 
 ## Features (planned V1)
 - **Site Séance** — no key, no sign-in: AI crawler rules in robots.txt (RFC 9309), `/llms.txt`, schema.org JSON-LD, text visible without JavaScript, basic meta tags.
